@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Governança de Compras</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-green: #10b981;
+            --accent-blue: #3b82f6;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-purple: #8b5cf6;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-primary); padding: 16px; font-size: 13px; }
+
+        /* Stats Bar */
+        .stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 16px; }
+        .stat-card { background: var(--card-bg); border: 1px solid var(--card-border); padding: 10px; border-radius: 8px; text-align: center; }
+        .stat-val { font-size: 1.2rem; font-weight: bold; color: var(--accent-blue); }
+        .stat-lbl { font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase; }
+
+        /* Actions & Header */
+        .action-header { display: flex; gap: 8px; margin-bottom: 16px; }
+        .btn-add { background: var(--accent-green); color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+        .search-input { flex: 1; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 6px; padding: 8px 12px; color: white; }
+
+        /* Filters */
+        .filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 16px; font-size: 0.75rem; }
+        .filter-tag { background: var(--card-bg); border: 1px solid var(--card-border); padding: 4px 10px; border-radius: 12px; cursor: pointer; white-space: nowrap; color: var(--text-secondary); }
+        .filter-tag.active { background: var(--accent-blue); color: white; border-color: var(--accent-blue); }
+
+        /* Cards Grid */
+        .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+        .item-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+        
+        .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+        .item-title { font-size: 1rem; font-weight: bold; }
+        .item-price { font-size: 0.95rem; font-weight: 600; color: var(--accent-green); }
+
+        .tags-row { display: flex; gap: 4px; flex-wrap: wrap; }
+        .badge { font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.1); }
+        .badge-natureza { background: rgba(139, 92, 246, 0.2); color: #c084fc; border: 1px solid rgba(139, 92, 246, 0.3); }
+
+        /* Controls */
+        .field-group { display: flex; flex-direction: column; gap: 2px; font-size: 0.75rem; }
+        .field-group label { color: var(--text-secondary); }
+        select, input { background: var(--bg-color); border: 1px solid var(--card-border); color: white; padding: 6px; border-radius: 4px; font-size: 0.8rem; width: 100%; }
+
+        .btn-arrived { background: var(--accent-blue); color: white; border: none; padding: 8px; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; text-align: center; font-size: 0.8rem; margin-top: 4px; transition: background 0.2s; }
+        .btn-arrived:hover { background: #2563eb; }
+
+        .motive-box { background: rgba(0,0,0,0.2); padding: 8px; border-radius: 6px; border-left: 2px solid var(--accent-blue); font-size: 0.75rem; }
+        .timeline-box { font-size: 0.7rem; color: var(--text-secondary); background: rgba(255,255,255,0.02); padding: 6px; border-radius: 4px; }
+
+        /* Modal */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(4px); z-index: 100; justify-content: center; align-items: center; padding: 16px; }
+        .modal-content { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px; max-width: 400px; width: 100%; display: flex; flex-direction: column; gap: 12px; }
+        .btn-delete { background: transparent; border: none; color: var(--accent-red); cursor: pointer; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+    <!-- Bar de Estatísticas -->
+    <div class="stats-bar">
+        <div class="stat-card"><div class="stat-val" id="stCarrinho">0</div><div class="stat-lbl">Carrinho</div></div>
+        <div class="stat-card"><div class="stat-val" id="stEntregas">0</div><div class="stat-lbl">Aguardando</div></div>
+        <div class="stat-card"><div class="stat-val" id="stRecebidos">0</div><div class="stat-lbl">Recebidos</div></div>
+        <div class="stat-card"><div class="stat-val" id="stAvaliacao">0</div><div class="stat-lbl">Em Avaliação</div></div>
+    </div>
+
+    <!-- Header & Busca -->
+    <div class="action-header">
+        <button class="btn-add" id="btnOpenModal">➕ Captura Rápida</button>
+        <input type="text" class="search-input" id="searchInput" placeholder="Pesquisar item (ex: YoPRO)...">
+    </div>
+
+    <!-- Filtros -->
+    <div class="filters">
+        <div class="filter-tag active" data-filter="todos">Todos</div>
+        <div class="filter-tag" data-filter="aguardando">📦 Aguardando Entrega</div>
+        <div class="filter-tag" data-filter="Loja">🏢 Apenas Loja</div>
+        <div class="filter-tag" data-filter="Casa">🏠 Apenas Casa</div>
+        <div class="filter-tag" data-filter="Amex">💳 Apenas Amex</div>
+        <div class="filter-tag" data-filter="Infraestrutura">🏗️ Infraestrutura</div>
+    </div>
+
+    <!-- Container dos Cards -->
+    <div class="cards-grid" id="itemsGrid">
+        <div style="grid-column: 1/-1; text-align: center; color: var(--text-secondary); padding: 40px;">Conectando ao Firebase...</div>
+    </div>
+
+    <!-- Modal Captura Rápida -->
+    <div class="modal" id="quickAddModal">
+        <div class="modal-content">
+            <h3>⚡ Captura Rápida</h3>
+            <div class="field-group"><label>O que você comprou/quer comprar?</label><input type="text" id="qNome" placeholder="Ex: YoPRO 15g"></div>
+            <div class="field-group"><label>Valor (R$)</label><input type="number" id="qValor" placeholder="0.00" step="0.01"></div>
+            <div class="field-group">
+                <label>Área</label>
+                <select id="qArea">
+                    <option value="Loja">🏢 Loja</option>
+                    <option value="Casa">🏠 Casa</option>
+                    <option value="Financeiro">💰 Financeiro</option>
+                </select>
+            </div>
+            <div class="field-group">
+                <label>Forma de Pagamento Padrão</label>
+                <input type="text" id="qPagamento" placeholder="Ex: Amex, Pix, Nubank" value="Pix">
+            </div>
+            <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px;">
+                <button id="btnCloseModal" style="background: transparent; border: 1px solid var(--card-border); color: white; padding: 8px 12px; border-radius: 6px; cursor: pointer;">Cancelar</button>
+                <button id="btnSaveQuick" style="background: var(--accent-green); border: none; color: white; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">Salvar Item</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK v10 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAvhw4_ffejUg8HGzcFXpM9blMltE3mDqw",
+            authDomain: "painel-loja-13e2a.firebaseapp.com",
+            projectId: "painel-loja-13e2a",
+            storageBucket: "painel-loja-13e2a.firebasestorage.app",
+            messagingSenderId: "546381478720",
+            appId: "1:546381478720:web:4044aedcb352e415e2d8a5",
+            measurementId: "G-RCQPH648SE"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        let allItems = [];
+        let currentFilter = 'todos';
+
+        // Garante a data atual em formato brasileiro correto
+        function getTodayDateStr() {
+            const today = new Date();
+            const day = String(today.getDate()).padStart(2, '0');
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const year = today.getFullYear();
+            return `${day}/${month}/${year}`;
+        }
+
+        // Sanitizador simples para segurança na injecao de texto
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function initApp() {
+            onSnapshot(collection(db, "compras_governo"), (snapshot) => {
+                allItems = [];
+                snapshot.forEach(docSnap => {
+                    allItems.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                renderApp();
+            }, (error) => {
+                console.error("Erro no Firebase:", error);
+            });
+        }
+
+        async function saveQuickAdd() {
+            const nome = document.getElementById('qNome').value.trim();
+            const valor = parseFloat(document.getElementById('qValor').value) || 0;
+            const area = document.getElementById('qArea').value;
+            const pagamento = document.getElementById('qPagamento').value.trim() || 'Pix';
+
+            if(!nome) return alert('Digite o nome do item!');
+
+            const newId = 'item_' + Date.now();
+            const todayStr = getTodayDateStr();
+
+            const newItem = {
+                id: newId,
+                nome,
+                valor,
+                area,
+                status: 'Carrinho',
+                natureza: '🔄 Consumível',
+                pagamento: pagamento,
+                previsaoInicio: '',
+                previsaoFim: '',
+                problema: '',
+                solucao: '',
+                resolveu: '',
+                recompraria: '',
+                history: { [todayStr]: 'Criado' }
+            };
+
+            await setDoc(doc(db, "compras_governo", newId), newItem);
+            closeModal();
+            document.getElementById('qNome').value = '';
+            document.getElementById('qValor').value = '';
+            document.getElementById('qPagamento').value = 'Pix';
+        }
+
+        async function updateField(id, field, value) {
+            const item = allItems.find(i => i.id === id);
+            if (!item) return;
+
+            let updateData = { [field]: value };
+
+            if (field === 'status' && item.status !== value) {
+                const todayStr = getTodayDateStr();
+                const updatedHistory = { ...(item.history || {}), [todayStr]: value };
+                updateData.history = updatedHistory;
+            }
+
+            await setDoc(doc(db, "compras_governo", id), updateData, { merge: true });
+        }
+
+        async function markAsReceived(id) {
+            const item = allItems.find(i => i.id === id);
+            if (!item) return;
+
+            const todayStr = getTodayDateStr();
+            const updatedHistory = { ...(item.history || {}), [todayStr]: 'Recebido' };
+
+            await setDoc(doc(db, "compras_governo", id), {
+                status: 'Recebido',
+                history: updatedHistory
+            }, { merge: true });
+        }
+
+        async function deleteItem(id) {
+            if (confirm("Tem certeza que deseja apagar este item?")) {
+                await deleteDoc(doc(db, "compras_governo", id));
+            }
+        }
+
+        function renderApp() {
+            updateStats();
+            renderGrid();
+        }
+
+        function updateStats() {
+            document.getElementById('stCarrinho').innerText = allItems.filter(i => i.status === 'Carrinho').length;
+            document.getElementById('stEntregas').innerText = allItems.filter(i => i.status === 'Comprado').length;
+            document.getElementById('stRecebidos').innerText = allItems.filter(i => i.status === 'Recebido' || i.status === 'Validado').length;
+            document.getElementById('stAvaliacao').innerText = allItems.filter(i => i.status === 'Implantado').length;
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('itemsGrid');
+            const search = document.getElementById('searchInput').value.toLowerCase();
+
+            let filtered = allItems.filter(item => {
+                const matchSearch = (item.nome || '').toLowerCase().includes(search);
+                if (!matchSearch) return false;
+
+                if (currentFilter === 'aguardando') return item.status === 'Comprado';
+                if (currentFilter === 'Loja') return item.area === 'Loja';
+                if (currentFilter === 'Casa') return item.area === 'Casa';
+                if (currentFilter === 'Amex') return item.pagamento && item.pagamento.toLowerCase().includes('amex');
+                if (currentFilter === 'Infraestrutura') return item.natureza && item.natureza.includes('Infraestrutura');
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: var(--text-secondary); padding: 40px;">Nenhum registro encontrado.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(item => `
+                <div class="item-card">
+                    <div class="card-top">
+                        <div>
+                            <div class="item-title">${escapeHtml(item.nome)}</div>
+                            <div class="item-price">R$ ${(item.valor || 0).toFixed(2)}</div>
+                        </div>
+                        <button class="btn-delete" data-del="${item.id}">🗑️</button>
+                    </div>
+
+                    <div class="tags-row">
+                        <span class="badge">${escapeHtml(item.area)}</span>
+                        <span class="badge badge-natureza">${escapeHtml(item.natureza || '🔄 Consumível')}</span>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <div class="field-group">
+                            <label>Status</label>
+                            <select data-id="${item.id}" data-field="status">
+                                <option value="Carrinho" ${item.status === 'Carrinho' ? 'selected' : ''}>🛒 Carrinho</option>
+                                <option value="Comprado" ${item.status === 'Comprado' ? 'selected' : ''}>📦 Comprado</option>
+                                <option value="Recebido" ${item.status === 'Recebido' ? 'selected' : ''}>📬 Recebido</option>
+                                <option value="Implantado" ${item.status === 'Implantado' ? 'selected' : ''}>⚙️ Implantado</option>
+                                <option value="Validado" ${item.status === 'Validado' ? 'selected' : ''}>✅ Validado</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label>Natureza</label>
+                            <select data-id="${item.id}" data-field="natureza">
+                                <option value="🏗️ Infraestrutura" ${item.natureza?.includes('Infraestrutura') ? 'selected' : ''}>🏗️ Infraestrutura</option>
+                                <option value="🔄 Consumível" ${item.natureza?.includes('Consumível') ? 'selected' : ''}>🔄 Consumível</option>
+                                <option value="💸 Consumo" ${item.natureza?.includes('Consumo') ? 'selected' : ''}>💸 Consumo</option>
+                                <option value="📚 Conhecimento" ${item.natureza?.includes('Conhecimento') ? 'selected' : ''}>📚 Conhecimento</option>
+                                <option value="🧪 Experimento" ${item.natureza?.includes('Experimento') ? 'selected' : ''}>🧪 Experimento</option>
+                                <option value="❤️ Qualidade de vida" ${item.natureza?.includes('Qualidade') ? 'selected' : ''}>❤️ Qualidade de vida</option>
+                                <option value="🔧 Manutenção" ${item.natureza?.includes('Manutenção') ? 'selected' : ''}>🔧 Manutenção</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                        <div class="field-group">
+                            <label>Forma de Pagamento</label>
+                            <input type="text" value="${escapeHtml(item.pagamento || '')}" placeholder="Ex: Amex, Pix" data-id="${item.id}" data-field="pagamento" class="input-update">
+                        </div>
+                        <div class="field-group">
+                            <label>Previsão (De... Até)</label>
+                            <div style="display:flex; gap:2px;">
+                                <input type="date" min="2024-01-01" max="2030-12-31" value="${item.previsaoInicio || ''}" data-id="${item.id}" data-field="previsaoInicio" class="input-update">
+                                <input type="date" min="2024-01-01" max="2030-12-31" value="${item.previsaoFim || ''}" data-id="${item.id}" data-field="previsaoFim" class="input-update">
+                            </div>
+                        </div>
+                    </div>
+
+                    ${item.status === 'Comprado' ? `
+                        <button class="btn-arrived" data-arrived="${item.id}">📬 Chegou! (Marcar como Recebido)</button>
+                    ` : ''}
+
+                    <div class="motive-box">
+                        <div class="field-group">
+                            <label><strong>Problema observado:</strong></label>
+                            <input type="text" value="${escapeHtml(item.problema || '')}" placeholder="O que estava ruim?" data-id="${item.id}" data-field="problema" class="input-update">
+                        </div>
+                        <div class="field-group" style="margin-top:4px;">
+                            <label><strong>Quero resolver...</strong></label>
+                            <input type="text" value="${escapeHtml(item.solucao || '')}" placeholder="Objetivo dessa compra" data-id="${item.id}" data-field="solucao" class="input-update">
+                        </div>
+                    </div>
+
+                    ${(item.status === 'Recebido' || item.status === 'Implantado' || item.status === 'Validado') ? `
+                        <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); padding: 8px; border-radius: 6px; display: flex; flex-direction: column; gap: 6px;">
+                            <div style="font-size: 0.75rem; font-weight: bold; color: var(--accent-green);">📋 Validação Pós-Chegada:</div>
+                            <div style="display: flex; gap: 8px;">
+                                <div class="field-group" style="flex:1;">
+                                    <label>Resolveu?</label>
+                                    <select data-id="${item.id}" data-field="resolveu">
+                                        <option value="">--</option>
+                                        <option value="Sim" ${item.resolveu === 'Sim' ? 'selected' : ''}>Sim</option>
+                                        <option value="Parcialmente" ${item.resolveu === 'Parcialmente' ? 'selected' : ''}>Parcialmente</option>
+                                        <option value="Não" ${item.resolveu === 'Não' ? 'selected' : ''}>Não</option>
+                                    </select>
+                                </div>
+                                <div class="field-group" style="flex:1;">
+                                    <label>Recompraria?</label>
+                                    <select data-id="${item.id}" data-field="recompraria">
+                                        <option value="">--</option>
+                                        <option value="Sim" ${item.recompraria === 'Sim' ? 'selected' : ''}>Sim</option>
+                                        <option value="Não" ${item.recompraria === 'Não' ? 'selected' : ''}>Não</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <div class="timeline-box">
+                        <strong>📜 Linha do Tempo:</strong><br>
+                        ${Object.entries(item.history || {}).map(([dt, st]) => `${dt}: ${escapeHtml(st)}`).join(' ➔ ')}
+                    </div>
+                </div>
+            `).join('');
+
+            // Event Listeners Dinâmicos
+            document.querySelectorAll('select[data-id]').forEach(s => {
+                s.addEventListener('change', (e) => updateField(e.target.dataset.id, e.target.dataset.field, e.target.value));
+            });
+
+            document.querySelectorAll('.input-update').forEach(i => {
+                i.addEventListener('change', (e) => updateField(e.target.dataset.id, e.target.dataset.field, e.target.value));
+            });
+
+            document.querySelectorAll('button[data-del]').forEach(b => {
+                b.addEventListener('click', (e) => deleteItem(e.target.dataset.del));
+            });
+
+            document.querySelectorAll('button[data-arrived]').forEach(b => {
+                b.addEventListener('click', (e) => markAsReceived(e.target.dataset.arrived));
+            });
+        }
+
+        // Modal Controls
+        function openModal() { document.getElementById('quickAddModal').style.display = 'flex'; }
+        function closeModal() { document.getElementById('quickAddModal').style.display = 'none'; }
+
+        document.getElementById('btnOpenModal').addEventListener('click', openModal);
+        document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+        document.getElementById('btnSaveQuick').addEventListener('click', saveQuickAdd);
+        document.getElementById('searchInput').addEventListener('input', renderGrid);
+
+        document.querySelectorAll('.filter-tag').forEach(t => {
+            t.addEventListener('click', (e) => {
+                document.querySelectorAll('.filter-tag').forEach(f => f.classList.remove('active'));
+                e.target.classList.add('active');
+                currentFilter = e.target.dataset.filter;
+                renderGrid();
+            });
+        });
+
+        initApp();
+    </script>
+</body>
+</html>
